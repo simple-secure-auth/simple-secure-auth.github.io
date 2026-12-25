@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Simple & Secure Auth — TOTP-First Vault Prototype</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0; padding: 20px; background: var(--bg); color: var(--text);
+      display: flex; justify-content: center; min-height: 100vh;
+    }
+    .layout {
+      display: grid; grid-template-columns: 1fr 320px; gap: 24px;
+      max-width: 1000px; width: 100%; align-items: start;
+    }
+    @media (max-width: 820px) { .layout { grid-template-columns: 1fr; } }
+    .panel {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 24px; box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+    }
+    h1 { font-size: 1.35rem; margin: 0 0 8px 0; }
+    h2 { font-size: 1.1rem; margin: 0 0 12px 0; color: var(--primary); }
+    p { color: var(--muted); font-size: 0.92rem; line-height: 1.5; margin: 0 0 16px 0; }
+    .badge {
+      display: inline-block; padding: 3px 8px; border-radius: 6px;
+      font-size: 0.75rem; font-weight: 700; text-transform: uppercase;
+    }
+    .badge-a { background: rgba(16, 185, 129, 0.15); color: var(--green); border: 1px solid var(--green); }
+    .badge-b { background: rgba(245, 158, 11, 0.15); color: var(--amber); border: 1px solid var(--amber); }
+    .badge-offline { background: rgba(148, 163, 184, 0.15); color: var(--muted); border: 1px solid var(--border); }
+    
+    label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
+    input {
+      width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border);
+      background: #0f172a; color: var(--text); font-size: 0.95rem; margin-bottom: 14px;
+    }
+    input:focus { outline: none; border-color: var(--primary); }
+    button {
+      width: 100%; padding: 11px; border-radius: 8px; border: none; font-weight: 600;
+      font-size: 0.95rem; cursor: pointer; background: var(--primary); color: white;
+      transition: background 0.15s;
+    }
+    button:hover { background: var(--primary-hover); }
+    button.secondary { background: transparent; border: 1px solid var(--border); color: var(--text); margin-top: 8px; }
+    button.secondary:hover { background: rgba(255,255,255,0.05); }
+    button.danger { background: rgba(239, 68, 68, 0.2); border: 1px solid var(--red); color: #fca5a5; }
+    button.danger:hover { background: rgba(239, 68, 68, 0.35); }
+
+    .quick-tests { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; }
+    .quick-tests button { font-size: 0.8rem; padding: 8px; }
+
+    .alert {
+      padding: 14px; border-radius: 8px; margin-top: 16px; font-size: 0.9rem; line-height: 1.4;
+      display: none;
+    }
+    .alert.error { display: block; background: rgba(239, 68, 68, 0.15); border: 1px solid var(--red); color: #fecaca; }
+    .alert.success { display: block; background: rgba(16, 185, 129, 0.15); border: 1px solid var(--green); color: #a7f3d0; }
+    .alert.warning { display: block; background: rgba(245, 158, 11, 0.15); border: 1px solid var(--amber); color: #fde68a; }
+
+    .phone {
+      background: #090d16; border: 2px solid #334155; border-radius: 24px;
+      padding: 20px; position: sticky; top: 20px;
+    }
+    .phone-header {
+      display: flex; justify-content: space-between; align-items: center;
+      border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-bottom: 14px;
+    }
+    .totp-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px; margin-bottom: 12px;
+    }
+    .totp-code {
+      font-family: monospace; font-size: 1.5rem; font-weight: 700; letter-spacing: 3px;
+      color: var(--green); margin: 6px 0;
+    }
+    .timer-bar { height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
+    .timer-fill { height: 100%; background: var(--primary); width: 100%; transition: width 1s linear; }
+    .hidden { display: none; }
+    code { background: rgba(0,0,0,0.4); padding: 2px 6px; border-radius: 4px; font-family: monospace; }
+  </style>
+</head>
+<body>
+
+<div class="layout">
+  <div class="panel">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+      <h1>🔐 TOTP-First Vault (Prototype)</h1>
+      <span id="status-badge" class="badge badge-offline">Unbound</span>
+    </div>
+    <p>Interactive demo of one-time master password provisioning, strict anti-phishing domain checks, and daily authorization via isolated external 2FA.</p>
+
+    <div id="step-setup">
+      <h2>Step 1: Bind This Device (One-Time Only)</h2>
+      <p>Enter your strong master password and the Vault 2FA code. After binding, <strong>the master password is wiped from memory</strong> and is never needed for daily logins.</p>
+      
+      <label>Strong Master Password (Demo)</label>
+      <input type="password" id="master-pass" value="Correct-Horse-Battery-Staple-99!">
+      
+      <label>Vault 2FA Code (see offline phone 👉)</label>
+      <input type="text" id="setup-totp" placeholder="e.g. 482910" maxlength="6">
+      
+      <button onclick="bindDevice()">Bind Device & Wipe Master Password</button>
+    </div>
+
+    <div id="step-daily" class="hidden">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <h2>Step 2: Log Into a Third-Party Service</h2>
+        <button class="secondary" style="width:auto; padding:5px 10px; font-size:0.75rem; margin:0;" onclick="resetDemo()">Unbind PC</button>
+      </div>
+      <p>The server/extension enforces exact domain matching before requesting 2FA or releasing any credentials.</p>
+
+      <label>Quick URL Tests (Legitimate vs. Phishing):</label>
+      <div class="quick-tests">
+        <button class="secondary" onclick="setUrl('https://tiktok.com')">✅ Real TikTok (Mode A)</button>
+        <button class="danger" onclick="setUrl('https://tikt0k.com')">🚨 TikTok Phishing</button>
+        <button class="secondary" onclick="setUrl('https://google.com')">✅ Real Google (Mode B)</button>
+        <button class="danger" onclick="setUrl('https://accounts-g00gle.com')">🚨 Google Phishing</button>
+      </div>
+
+      <label>Target Service URL:</label>
+      <input type="text" id="target-url" value="https://tiktok.com">
+
+      <label>Vault 2FA Code (see offline phone 👉):</label>
+      <input type="text" id="daily-totp" placeholder="Enter 6-digit Vault code" maxlength="6">
+
+      <button onclick="requestCredentials()">Verify Domain & Request Access</button>
+    </div>
+
+    <div id="feedback-box" class="alert"></div>
+  </div>
+
+  <div class="phone">
+    <div class="phone-header">
+      <strong style="font-size:0.9rem;">📱 Old Phone (Air-Gapped)</strong>
+      <span class="badge badge-offline">Offline</span>
+    </div>
+    <p style="font-size:0.8rem;">Isolated device generating time-based codes. Shares no network state with your PC.</p>
+
+    <div class="totp-card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <span style="font-size:0.8rem; font-weight:700;">1. Vault Master Key</span>
+        <span class="badge badge-a">Required</span>
+      </div>
+      <div id="code-vault" class="totp-code">------</div>
+      <div style="font-size:0.75rem; color:var(--muted);">Authorizes single-login release</div>
+    </div>
+
+    <div class="totp-card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <span style="font-size:0.8rem; font-weight:700;">2. Google (Critical Account)</span>
+        <span class="badge badge-b">Mode B</span>
+      </div>
+      <div id="code-google" class="totp-code">------</div>
+      <div style="font-size:0.75rem; color:var(--muted);">Kept outside the vault</div>
+    </div>
+
+    <div style="font-size:0.75rem; color:var(--muted); margin-bottom:4px;">Auto-rotation (30s):</div>
+    <div class="timer-bar"><div id="timer-fill" class="timer-fill"></div></div>
+  </div>
+</div>
+
+<script>
+  const VAULT_DB = {
+    "tiktok.com": {
+      name: "TikTok",
+      mode: "A",
+      user: "demo_user",
+      pass: "xK9#mP2$vL8@qR5!zW",
+      totpInsideVault: "918273"
+    },
+    "google.com": {
+      name: "Google (Primary Email)",
+      mode: "B",
+      user: "critical.account@gmail.com",
+      pass: "Tr7&nB4*pQ1!mZ9@vL",
+      totpInsideVault: null
+    }
+  };
+
+  let currentVaultCode = "";
+  let currentGoogleCode = "";
+  let secondsLeft = 30;
+
+  function refreshCodes() {
+    currentVaultCode = Math.floor(100000 + Math.random() * 900000).toString();
+    currentGoogleCode = Math.floor(100000 + Math.random() * 900000).toString();
+    document.getElementById("code-vault").textContent = currentVaultCode;
+    document.getElementById("code-google").textContent = currentGoogleCode;
+  }
+
+  setInterval(() => {
+    secondsLeft--;
+    if (secondsLeft <= 0) {
+      secondsLeft = 30;
+      refreshCodes();
+    }
+    document.getElementById("timer-fill").style.width = ((secondsLeft / 30) * 100) + "%";
+  }, 1000);
+
+  refreshCodes();
+
+  function showFeedback(type, html) {
+    const box = document.getElementById("feedback-box");
+    box.className = "alert " + type;
+    box.innerHTML = html;
+  }
+
+  function bindDevice() {
+    const pass = document.getElementById("master-pass").value.trim();
+    const code = document.getElementById("setup-totp").value.trim();
+
+    if (pass.length < 12) {
+      showFeedback("error", "❌ Master password must be strong (minimum 12 characters).");
+      return;
+    }
+    if (code !== currentVaultCode) {
+      showFeedback("error", "❌ Invalid Vault 2FA code. Check the offline phone.");
+      return;
+    }
+
+    document.getElementById("master-pass").value = "";
+    document.getElementById("setup-totp").value = "";
+    document.getElementById("step-setup").classList.add("hidden");
+    document.getElementById("step-daily").classList.remove("hidden");
+    
+    const badge = document.getElementById("status-badge");
+    badge.textContent = "Bound (Master Wiped)";
+    badge.className = "badge badge-a";
+
+    showFeedback("success", "✅ <strong>Device bound successfully.</strong><br>The master password has been wiped from local memory. From now on, only your external 2FA code is required.");
+  }
+
+  function setUrl(url) {
+    document.getElementById("target-url").value = url;
+    document.getElementById("feedback-box").className = "alert";
+  }
+
+  function extractCanonicalDomain(rawUrl) {
+    try {
+      const parsed = new URL(rawUrl.startsWith("http") ? rawUrl : "https://" + rawUrl);
+      const host = parsed.hostname.toLowerCase();
+      if (VAULT_DB[host]) return host;
+      const parts = host.split(".");
+      if (parts.length > 2) {
+        const root = parts.slice(-2).join(".");
+        if (VAULT_DB[root]) return root;
+      }
+      return host;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function requestCredentials() {
+    const rawUrl = document.getElementById("target-url").value.trim();
+    const code = document.getElementById("daily-totp").value.trim();
+    const domain = extractCanonicalDomain(rawUrl);
+
+    if (!domain || !VAULT_DB[domain]) {
+      showFeedback("error", `🚨 <strong>ANTI-PHISHING BLOCK TRIGGERED</strong><br>The domain <code>${domain || rawUrl}</code> does NOT match any verified entry in your vault.<br>Request rejected; zero credentials released.`);
+      return;
+    }
+
+    if (code !== currentVaultCode) {
+      showFeedback("error", "❌ <strong>Invalid Vault 2FA code.</strong><br>Cannot decrypt entry without the current code from your offline phone.");
+      return;
+    }
+
+    const entry = VAULT_DB[domain];
+    document.getElementById("daily-totp").value = "";
+
+    if (entry.mode === "A") {
+      showFeedback("success", `
+        ✅ <strong>Access Granted — ${entry.name} (Mode A: Everyday)</strong><br>
+        Verified domain: <code>${domain}</code><br><br>
+        • <strong>Autofilled Username:</strong> <code>${entry.user}</code><br>
+        • <strong>Autofilled Strong Password:</strong> <code>${entry.pass}</code><br>
+        • <strong>Autofilled Service 2FA (from Vault):</strong> <code>${entry.totpInsideVault}</code><br><br>
+        <em>Credentials cleared from RAM immediately after autofill.</em>
+      `);
+    } else {
+      showFeedback("warning", `
+        🛡️ <strong>Partial Release — ${entry.name} (Mode B: Critical Account)</strong><br>
+        Verified domain: <code>${domain}</code><br><br>
+        • <strong>Autofilled Username:</strong> <code>${entry.user}</code><br>
+        • <strong>Autofilled Strong Password:</strong> <code>${entry.pass}</code><br>
+        • <strong>Google 2FA:</strong> <span style="color:#fca5a5;">Not stored in vault.</span><br><br>
+        👉 <strong>Final step:</strong> Look at your offline phone and manually enter the Google code (<code>${currentGoogleCode}</code>).
+      `);
+    }
+  }
+
+  function resetDemo() {
+    document.getElementById("step-daily").classList.add("hidden");
+    document.getElementById("step-setup").classList.remove("hidden");
+    document.getElementById("master-pass").value = "Correct-Horse-Battery-Staple-99!";
+    document.getElementById("feedback-box").className = "alert";
+    const badge = document.getElementById("status-badge");
+    badge.textContent = "Unbound";
+    badge.className = "badge badge-offline";
+  }
+</script>
+
+</body>
+</html>
