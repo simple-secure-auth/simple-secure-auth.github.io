@@ -16,6 +16,33 @@ Meanwhile, **Passkeys** reduce typing friction, but often lock users into propri
 
 ## Core Architecture
 
+### Authentication Flow
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User
+    participant Browser as Browser Extension
+    participant Vault as Vault Server / Enclave
+    participant Offline as Air-Gapped TOTP Phone
+
+    Note over Browser,Vault: One-time setup completed (Master Password wiped from RAM)
+    User->>Browser: Visits target site (e.g., https://social-example.com)
+    Browser->>Vault: Requests credentials + sends exact canonical URL
+    Vault->>Vault: Validates URL against strict allowlist
+    alt Domain Mismatch (Phishing)
+        Vault--xBrowser: Rejects request immediately (Blocks autofill)
+    else Domain Verified
+        Vault-->>Browser: Prompts for Daily TOTP (#2)
+        User->>Offline: Reads 6-digit Daily TOTP (#2)
+        User->>Browser: Enters Daily TOTP (#2)
+        Browser->>Vault: Submits TOTP (#2)
+        Vault->>Vault: Verifies rate limit (max 3) & TOTP
+        Vault-->>Browser: Releases single credential set
+        Browser->>Browser: Autofills & wipes secret from RAM immediately
+    end
+```
+
 ### 1. One-Time Master Password Provisioning
 * The user sets a strong, high-entropy **Master Password** used **only** to encrypt offline backups, authorize a new device during initial setup, and manage vault settings.
 * Once a device is bound, the master password is wiped from local memory and is **never requested again** for daily logins.
@@ -45,12 +72,36 @@ Users can tailor security per service based on criticality:
 
 ---
 
-## Try the Prototype
+## Threat Model & Scope
+
+### Mitigated Threats
+* **Memory Scraping / Cold Boot Attacks:** Because the entire vault is never decrypted in local RAM, malware dumping browser memory only risks the single credential actively being autofilled.
+* **Lookalike Phishing Domains:** Cryptographic/exact domain matching blocks credential release before the user is even prompted for a TOTP code.
+* **Remote Vault Compromise / Brute Force:** Even if an attacker obtains the bound session token, per-login server-side rate limiting (3 attempts) prevents guessing the physical air-gapped TOTP.
+* **Device Loss or Hardware Failure:** Losing the daily laptop or the offline phone compromises neither recovery nor availability, thanks to portable encrypted exports.
+
+### Out of Scope
+* **Active Session Hijacking / Real-Time MitM:** If the daily machine is actively infected with an infostealer that hooks DOM inputs or steals post-login session cookies, the active session for that specific service remains vulnerable.
+* **Physical Compromise of Both Devices:** Simultaneous physical theft of the unlocked daily terminal and the offline TOTP device.
+
+---
+
+## Try the Prototype & Local Setup
 
 Open the live simulation at **[https://simple-secure-auth.github.io](https://simple-secure-auth.github.io)** to test:
 1. One-time device binding with a strong master password and **Vault Setup 2FA #1**.
 2. Automatic blocking of simulated phishing domains.
-3. The difference between **Mode A** (Social App - e.g. TikTok) and **Mode B** (Mail Site - e.g. Gmail) using the built-in offline TOTP phone simulator.
+3. The difference between **Mode A** (Social App) and **Mode B** (Mail Site) using the built-in offline TOTP phone simulator.
+
+### Running Locally
+Since the prototype is built with zero external build dependencies, you can inspect and run it locally in seconds:
+
+```bash
+git clone https://github.com/simple-secure-auth/simple-secure-auth.github.io
+cd simple-secure-auth.github.io
+# Open index.html directly in your browser or serve via Python:
+python3 -m http.server 8080
+```
 
 ## Technical Summary (TL;DR)
 
