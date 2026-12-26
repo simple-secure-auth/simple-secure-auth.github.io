@@ -16,33 +16,6 @@ Meanwhile, **Passkeys** reduce typing friction, but often lock users into propri
 
 ## Core Architecture
 
-### Authentication Flow
-
-```mermaid
-sequenceDiagram
-    autonumber
-    actor User
-    participant Browser as Browser Extension
-    participant Vault as Vault Server / Enclave
-    participant Offline as Air-Gapped TOTP Phone
-
-    Note over Browser,Vault: One-time setup completed (Master Password wiped from RAM)
-    User->>Browser: Visits target site (e.g., https://social-example.com)
-    Browser->>Vault: Requests credentials + sends exact canonical URL
-    Vault->>Vault: Validates URL against strict allowlist
-    alt Domain Mismatch (Phishing)
-        Vault--xBrowser: Rejects request immediately (Blocks autofill)
-    else Domain Verified
-        Vault-->>Browser: Prompts for Daily TOTP (#2)
-        User->>Offline: Reads 6-digit Daily TOTP (#2)
-        User->>Browser: Enters Daily TOTP (#2)
-        Browser->>Vault: Submits TOTP (#2)
-        Vault->>Vault: Verifies rate limit (max 3) & TOTP
-        Vault-->>Browser: Releases single credential set
-        Browser->>Browser: Autofills & wipes secret from RAM immediately
-    end
-```
-
 ### 1. One-Time Master Password Provisioning
 * The user sets a strong, high-entropy **Master Password** used **only** to encrypt offline backups, authorize a new device during initial setup, and manage vault settings.
 * Once a device is bound, the master password is wiped from local memory and is **never requested again** for daily logins.
