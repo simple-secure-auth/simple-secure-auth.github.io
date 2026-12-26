@@ -37,7 +37,7 @@ Users can tailor security per service based on criticality:
 
 ### 4. Strict Anti-Phishing Validation
 * Before requesting a TOTP code or releasing any credential, the vault server/client verifies the canonical domain against an exact allowlist.
-* Lookalike domains (e.g., `tikt0k.com` or `accounts-g00gle.com`) are rejected immediately before any secret leaves the vault.
+* Lookalike domains (e.g., `https://s0cial-example.com` or `https://mail-examp1e.com`) are rejected immediately before any secret leaves the vault.
 
 ### 5. Hardware Independence & Offline Backups
 * Daily devices (PCs, smartphones) and the offline TOTP phone are treated as **disposable terminals**, not backups.
@@ -50,7 +50,7 @@ Users can tailor security per service based on criticality:
 Open the live simulation at **[https://simple-secure-auth.github.io](https://simple-secure-auth.github.io)** to test:
 1. One-time device binding with a strong master password and **Vault Setup 2FA #1**.
 2. Automatic blocking of simulated phishing domains.
-3. The difference between **Mode A** (TikTok) and **Mode B** (Google) using the built-in offline TOTP phone simulator.
+3. The difference between **Mode A** (Social App - e.g. TikTok) and **Mode B** (Mail Site - e.g. Gmail) using the built-in offline TOTP phone simulator.
 
 ## Technical Summary (TL;DR)
 
