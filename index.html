@@ -3,20 +3,27 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Simple & Secure Auth — v1 Interactive Prototype</title>
+  <title>Simple & Secure Auth — Interactive Prototype</title>
   <style>
     :root {
       --bg: #0f172a; --card: #1e293b; --border: #334155;
       --divider: #475569; --text: #f8fafc; --muted: #94a3b8;
-      --primary: #3b82f6; --green: #10b981; --amber: #f59e0b; --red: #ef4444;
+      --primary: #3b82f6; --green: #6ee7b7; --amber: #fcd34d; --red: #fca5a5;
     }
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body { margin: 0; padding: 20px 14px; background: var(--bg); color: var(--text); }
     .container { max-width: 720px; margin: 0 auto; }
 
+    header.hero {
+      margin-bottom: 18px; padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    header.hero h1 { font-size: 1.25rem; margin: 0 0 4px 0; color: var(--text); letter-spacing: -0.2px; }
+    header.hero p { font-size: 0.84rem; margin: 0; color: var(--muted); }
+
     hr.sec-divider {
       border: 0; height: 1px; background: var(--divider);
-      margin: 24px 0; opacity: 0.75;
+      margin: 22px 0; opacity: 0.65;
     }
 
     .section-box {
@@ -33,9 +40,9 @@
     ol { padding-left: 18px; margin: 0; }
 
     .badge {
-      padding: 2px 8px; border-radius: 5px; font-size: 0.7rem; font-weight: 600;
+      padding: 3px 8px; border-radius: 5px; font-size: 0.7rem; font-weight: 600;
       text-transform: uppercase; background: rgba(148,163,184,0.12);
-      color: var(--muted); border: 1px solid var(--border);
+      color: var(--muted); border: 1px solid var(--border); white-space: nowrap;
     }
 
     label { display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 4px; color: var(--text); }
@@ -43,23 +50,39 @@
       width: 100%; padding: 9px 10px; border-radius: 6px; border: 1px solid var(--border);
       background: #0f172a; color: var(--text); font-size: 0.9rem; margin-bottom: 10px;
     }
+    input:focus { outline: none; border-color: var(--primary); }
     input[readonly] { opacity: 0.85; background: #162032; }
     button {
       width: 100%; padding: 10px; border-radius: 6px; border: none; font-weight: 600;
       cursor: pointer; background: var(--primary); color: #fff; font-size: 0.88rem;
+      transition: opacity 0.15s, border-color 0.15s;
     }
+    button:hover { opacity: 0.92; }
     button.sec {
       background: #0f172a; border: 1px solid var(--border); color: var(--text);
     }
     button.sec:hover { border-color: var(--muted); }
 
+    /* Colores pastel suaves para mensajes */
     .msg-banner {
       padding: 14px 16px; border-radius: 10px; font-size: 0.88rem; line-height: 1.45;
       border: 1px solid var(--border); background: var(--card); color: var(--muted);
     }
-    .msg-banner.err { background: rgba(239,68,68,0.14); border-color: var(--red); color: #fecaca; }
-    .msg-banner.ok { background: rgba(16,185,129,0.14); border-color: var(--green); color: #a7f3d0; }
-    .msg-banner.wrn { background: rgba(245,158,11,0.14); border-color: var(--amber); color: #fde68a; }
+    .msg-banner.err {
+      background: rgba(252, 165, 165, 0.08);
+      border-color: rgba(252, 165, 165, 0.35);
+      color: #fca5a5;
+    }
+    .msg-banner.ok {
+      background: rgba(110, 231, 183, 0.08);
+      border-color: rgba(110, 231, 183, 0.35);
+      color: #a7f3d0;
+    }
+    .msg-banner.wrn {
+      background: rgba(253, 230, 138, 0.08);
+      border-color: rgba(253, 230, 138, 0.35);
+      color: #fde68a;
+    }
 
     .test-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .test-grid button { font-size: 0.82rem; padding: 9px 8px; }
@@ -75,16 +98,33 @@
       padding: 14px; margin-top: 14px;
     }
 
-    .phone-box { background: #090d16; border: 1px solid var(--border); border-radius: 14px; padding: 16px; }
+    .phone-box {
+      background: #090d16; border: 2px solid #475569; border-radius: 16px;
+      padding: 16px; box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+    }
     .totp-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
     @media (max-width: 640px) { .totp-grid { grid-template-columns: 1fr; } }
-    .totp-card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 10px; }
-    .code-row { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; }
-    .totp-code { font-family: monospace; font-size: 1.25rem; font-weight: 700; letter-spacing: 2px; color: var(--green); }
-    .totp-masked { font-family: monospace; font-size: 1.25rem; font-weight: 700; letter-spacing: 3px; color: var(--muted); }
-    .copy-btn { width: auto; padding: 4px 8px; font-size: 0.74rem; background: #334155; }
+
+    .totp-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 8px;
+      padding: 10px; transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .totp-card.active {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 1px var(--primary), 0 4px 12px rgba(59,130,246,0.18);
+    }
+
+    .code-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; }
+    .totp-code { font-family: monospace; font-size: 1.2rem; font-weight: 700; letter-spacing: 1.5px; color: var(--green); }
+    .totp-masked { font-family: monospace; font-size: 1.2rem; font-weight: 700; letter-spacing: 3px; color: var(--muted); }
+    .copy-btn {
+      width: auto; min-width: 68px; padding: 7px 12px; font-size: 0.8rem;
+      background: #334155; color: var(--text);
+    }
+    .copy-btn:hover { background: #475569; }
+
     .bar { height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
-    .fill { height: 100%; background: var(--muted); width: 100%; transition: width 1s linear; }
+    .fill { height: 100%; background: var(--primary); width: 100%; transition: width 1s linear; }
 
     footer { text-align: center; padding-bottom: 10px; }
     footer a { color: var(--muted); text-decoration: none; font-size: 0.88rem; font-weight: 600; }
@@ -97,372 +137,341 @@
 <body>
 <div class="container">
 
-  <!-- =========================================================
-       SCENARIO 1: INITIAL VAULT PROVISIONING (ONE-TIME LOGIN)
-       ========================================================= -->
-  <div id="scenario-1">
-    <!-- 1) Banner -->
+  <header class="hero">
+    <h1>Simple &amp; Secure Auth</h1>
+    <p>Zero-RAM vault authorized per-login via an isolated TOTP device.</p>
+  </header>
+
+  <div id="step-setup">
     <div class="section-box">
-      <span class="sec-label">1) Vault Initial Setup</span>
-      <h2>🔐 First-Time Password Manager Login (One-Time Only)</h2>
-      <p style="margin:0;">Enter your username, strong Master Password, and <strong>Vault 2FA #1</strong> from your offline phone below. Once bound, both the Master Password and 2FA #1 are removed from daily use.</p>
+      <span class="sec-label">1) Initial Vault Setup</span>
+      <h2>🔐 One-Time Device Provisioning</h2>
+      <p style="margin:0;">Enter your credentials and <strong>Code #1</strong> from the offline device below. Once bound, both the Master Password and Code #1 are cleared from daily use.</p>
     </div>
 
     <hr class="sec-divider">
 
-    <!-- 2) Login Form -->
     <div class="section-box">
-      <span class="sec-label">2) Password Manager Login</span>
-      <label>Username</label>
-      <input type="text" id="setup-user" value="alex234">
-      <label>Strong Master Password</label>
-      <input type="password" id="setup-pass" value="Correct-Horse-Battery-Staple-99!">
-      <label>Vault 2FA #1 (Copy from #1 on Old Phone below 👇)</label>
-      <input type="text" id="setup-totp" placeholder="Paste 6-digit code #1" maxlength="6">
-      <button onclick="bindDevice()">Log In & Bind Device (Wipe Master & Mask 2FA #1)</button>
+      <span class="sec-label">2) Vault Login</span>
+      <label>Account User</label>
+      <input type="text" id="in-user" value="demo_user">
+      <label>Master Passphrase</label>
+      <input type="password" id="in-pass" value="Blue-River-Mountain-42!">
+      <label>Setup TOTP #1 (Copy #1 from Offline Device 👇)</label>
+      <input type="text" id="in-code1" placeholder="6-digit code #1" maxlength="6" onfocus="this.value=''">
+      <button onclick="initBind()">Bind Device &amp; Wipe Master</button>
     </div>
   </div>
 
-  <!-- =========================================================
-       SCENARIO 2: DAILY USAGE (BROWSER + VAULT POPUP)
-       ========================================================= -->
-  <div id="scenario-2" class="hidden">
-    <!-- 1) Test Options 2x2 -->
+  <div id="step-daily" class="hidden">
     <div class="section-box">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
         <span class="sec-label" style="margin:0;">1) Test Scenarios</span>
-        <button class="sec" style="width:auto; padding:4px 10px; font-size:0.74rem;" onclick="resetDemo()">Reset / Log Out Vault</button>
+        <button class="sec" style="width:auto; padding:4px 10px; font-size:0.74rem;" onclick="resetAll()">↻ Reset Demo</button>
       </div>
       <div class="test-grid">
-        <button class="sec" onclick="pick('tt_ok')">✅ TikTok (Mode A)</button>
-        <button class="sec" onclick="pick('tt_bad')">🚨 TikTok Phishing</button>
-        <button class="sec" onclick="pick('gg_ok')">✅ Google (Mode B)</button>
-        <button class="sec" onclick="pick('gg_bad')">🚨 Google Phishing</button>
+        <button class="sec" onclick="loadSite('s1_ok')">✅ Social App (Mode A)</button>
+        <button class="sec" onclick="loadSite('s1_bad')">🚨 Fake Social Site</button>
+        <button class="sec" onclick="loadSite('s2_ok')">✅ Mail Site (Mode B)</button>
+        <button class="sec" onclick="loadSite('s2_bad')">🚨 Fake Mail Site</button>
       </div>
     </div>
 
     <hr class="sec-divider">
 
-    <!-- 2) Browser + Vault Popup (disappears on autofill) -->
     <div class="section-box">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-        <span class="sec-label" style="margin:0;">2) Browser & Vault Extension</span>
-        <span class="badge">Device Bound (Master Wiped)</span>
+        <span class="sec-label" style="margin:0;">2) Browser &amp; Extension</span>
+        <span class="badge">Bound (Master Cleared)</span>
       </div>
 
-      <!-- Browser -->
       <div class="browser-box">
         <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:6px;">
-          <h3 id="web-title">Browser:<br>https://tiktok.com/login</h3>
-          <span class="badge">Webpage</span>
+          <h3 id="site-header">Browser:<br>https://social-example.com</h3>
+          <span class="badge">Tab</span>
         </div>
         <div class="addr-bar">
           <span style="font-size:0.82rem;">🔒</span>
-          <input type="text" id="url" onchange="updatePageTitle()">
+          <input type="text" id="addr-input" onchange="syncTitle()">
         </div>
-        <label>Username / Email</label>
-        <input type="text" id="web-user" readonly placeholder="Waiting for vault autofill...">
-        <label>Password</label>
-        <input type="password" id="web-pass" readonly placeholder="Waiting for vault autofill...">
-        <div id="web-2fa-wrap" class="hidden">
-          <label id="web-2fa-lbl">2FA Code (on webpage)</label>
-          <input type="text" id="web-2fa" placeholder="Enter or autofilled 2FA" maxlength="6">
-          <button onclick="submitWebpage()">Complete Website Login</button>
+        <label>Login ID</label>
+        <input type="text" id="site-user" readonly placeholder="Locked...">
+        <label>Secret Key</label>
+        <input type="password" id="site-pass" readonly placeholder="Locked...">
+        <div id="site-2fa-box" class="hidden">
+          <label id="site-2fa-label">Site 2FA</label>
+          <input type="text" id="site-2fa" placeholder="6-digit 2FA" maxlength="6" onfocus="clearManual2FA(this)">
+          <button onclick="finishLogin()">Sign In to Site</button>
         </div>
       </div>
 
-      <!-- Vault Extension Popup (Hides after successful autofill) -->
-      <div id="vault-popup" class="vault-popup">
-        <h3 style="margin-bottom:8px;">🔐 Password Manager (Extension Popup)</h3>
-        <label>Vault Daily 2FA #2 (Copy from #2 on Old Phone below 👇)</label>
-        <input type="text" id="daily-totp" placeholder="Paste 6-digit code #2" maxlength="6">
-        <button onclick="verifyDomain()">Verify Domain & Autofill</button>
+      <div id="ext-box" class="vault-popup">
+        <h3 style="margin-bottom:8px;">🔐 Vault Extension</h3>
+        <label>Daily TOTP #2 (Copy #2 from Offline Device 👇)</label>
+        <input type="text" id="in-code2" placeholder="6-digit code #2" maxlength="6" onfocus="this.value=''">
+        <button onclick="checkAndFill()">Check Domain &amp; Fill</button>
       </div>
     </div>
   </div>
 
-  <!-- =========================================================
-       STANDALONE UNIFIED MESSAGE BANNER (BETWEEN 2 AND 3)
-       ========================================================= -->
   <hr class="sec-divider">
 
-  <div id="msg-hub" class="msg-banner">
-    💬 <strong>Status:</strong> Waiting for initial vault login. Copy code <strong>#1</strong> from the Old Phone below.
+  <div id="status-bar" class="msg-banner">
+    💬 <strong>Ready:</strong> Copy <strong>Code #1</strong> from the offline device below to bind this browser.
   </div>
 
   <hr class="sec-divider">
 
-  <!-- =========================================================
-       ALWAYS VISIBLE BOTTOM 3): OLD OFFLINE PHONE (3 CODES)
-       ========================================================= -->
   <div class="phone-box">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-      <div>
-        <span class="sec-label" style="display:inline; margin-right:6px;">3) Offline Token</span>
-        <strong style="font-size:0.95rem;">📱 Old Phone (Air-Gapped)</strong>
-      </div>
-      <span class="badge">No Internet</span>
+      <span class="sec-label" style="margin:0;">3) Air-Gapped Hardware</span>
+      <span class="badge">📱 Offline TOTP Phone</span>
     </div>
 
     <div class="totp-grid">
-      <!-- Code #1: Setup 2FA (Masks after login) -->
-      <div class="totp-card">
+      <div id="card-1" class="totp-card active">
         <div style="display:flex; justify-content:space-between;">
-          <span style="font-size:0.75rem; font-weight:700;">#1 Vault Setup 2FA</span>
-          <span id="tag-c1" class="badge">Setup</span>
+          <span style="font-size:0.75rem; font-weight:700;">#1 Setup Key</span>
+          <span id="tag-1" class="badge">Init</span>
         </div>
         <div class="code-row">
-          <span id="c1-val" class="totp-code">------</span>
-          <button id="c1-btn" class="copy-btn" onclick="copyCode('c1-val', this)">📋 Copy</button>
+          <span id="val-1" class="totp-code">------</span>
+          <button id="cpy-1" class="copy-btn" onclick="copyVal('val-1', this)">Copy</button>
         </div>
       </div>
 
-      <!-- Code #2: Daily Vault Autofill 2FA -->
-      <div class="totp-card">
+      <div id="card-2" class="totp-card">
         <div style="display:flex; justify-content:space-between;">
-          <span style="font-size:0.75rem; font-weight:700;">#2 Vault Daily 2FA</span>
-          <span class="badge">Popup</span>
+          <span style="font-size:0.75rem; font-weight:700;">#2 Daily Vault</span>
+          <span class="badge">Daily</span>
         </div>
         <div class="code-row">
-          <span id="c2-val" class="totp-code">------</span>
-          <button class="copy-btn" onclick="copyCode('c2-val', this)">📋 Copy</button>
+          <span id="val-2" class="totp-code">------</span>
+          <button class="copy-btn" onclick="copyVal('val-2', this)">Copy</button>
         </div>
       </div>
 
-      <!-- Code #3: Google Critical 2FA -->
-      <div class="totp-card">
+      <div id="card-3" class="totp-card">
         <div style="display:flex; justify-content:space-between;">
-          <span style="font-size:0.75rem; font-weight:700;">#3 Google 2FA</span>
+          <span style="font-size:0.75rem; font-weight:700;">#3 Critical 2FA</span>
           <span class="badge">Mode B</span>
         </div>
         <div class="code-row">
-          <span id="c3-val" class="totp-code">------</span>
-          <button class="copy-btn" onclick="copyCode('c3-val', this)">📋 Copy</button>
+          <span id="val-3" class="totp-code">------</span>
+          <button class="copy-btn" onclick="copyVal('val-3', this)">Copy</button>
         </div>
       </div>
     </div>
 
     <div style="display:flex; justify-content:space-between; font-size:0.75rem; color:var(--muted); margin-bottom:4px;">
-      <span>Code rotation (120s):</span><span id="sec-lbl">120s</span>
+      <span>Window timer (120s):</span><span id="timer-txt">120s</span>
     </div>
-    <div class="bar"><div id="fill" class="fill"></div></div>
+    <div class="bar"><div id="timer-bar" class="fill"></div></div>
   </div>
 
   <hr class="sec-divider">
 
-  <!-- =========================================================
-       ALWAYS VISIBLE BOTTOM 4): INSTRUCTIONS
-       ========================================================= -->
   <div class="section-box">
-    <span class="sec-label">4) Instructions</span>
+    <span class="sec-label">4) Quick Guide</span>
     <ol>
-      <li><strong>Scenario 1 (One-Time Setup):</strong> Copy <strong>#1 Vault Setup 2FA</strong> from the Old Phone into the Password Manager login form. Once logged in, #1 is masked (<code>******</code>) and removed from daily use.</li>
-      <li><strong>Scenario 2 — Mode A (TikTok):</strong> Select <em>TikTok (Mode A)</em>, copy <strong>#2 Vault Daily 2FA</strong> into the Extension Popup, and it autofills user, password, and TikTok's 2FA in one step.</li>
-      <li><strong>Scenario 2 — Mode B (Google):</strong> Select <em>Google (Mode B)</em>, paste <strong>#2</strong> into the Extension Popup (fills user & password), then paste <strong>#3 Google 2FA</strong> directly into the Google webpage.</li>
-      <li><strong>Anti-Phishing:</strong> Try the phishing buttons to see the vault block lookalike domains before releasing any data.</li>
+      <li><strong>One-Time Setup:</strong> Copy <strong>#1 Setup Key</strong> to bind the device; it masks immediately afterward.</li>
+      <li><strong>Mode A (Standard):</strong> Pick <em>Social App</em> and copy <strong>#2 Daily Vault</strong> to fill user, password, and 2FA at once.</li>
+      <li><strong>Mode B (Isolated):</strong> Pick <em>Mail Site</em>, copy <strong>#2</strong> for credentials, then copy <strong>#3 Critical 2FA</strong> on the site.</li>
+      <li><strong>Anti-Phishing:</strong> Select a fake site button to verify strict domain blocking.</li>
     </ol>
   </div>
 
   <hr class="sec-divider">
 
-  <!-- =========================================================
-       FOOTER: CENTERED GITHUB LINK
-       ========================================================= -->
   <footer>
-    <a id="repo-link" target="_blank" rel="noopener noreferrer">github.com</a>
+    <a href="https://github.com/simple-secure-auth/simple-secure-auth.github.io" target="_blank" rel="noopener noreferrer">View Source on GitHub</a>
   </footer>
 
 </div>
 
 <script>
-  const H = "https://";
-  const GH_HOST = "github" + ".com";
-  const GH_ORG = "simple-secure-auth";
-  const GH_REPO = GH_ORG + ".github.io";
-
-  const repoAnchor = document.getElementById("repo-link");
-  repoAnchor.textContent = GH_HOST;
-  repoAnchor.href = H + GH_HOST + "/" + GH_ORG + "/" + GH_REPO;
-
-  const D_TT = "tiktok" + ".com";
-  const D_GG1 = "accounts." + "google.com";
-  const D_GG2 = "google" + ".com";
-
-  const DB = {};
-  DB[D_TT] = { name: "TikTok", mode: "A", user: "alex234", pass: "xK9#mP2$vL8@qR5!", totp: "918273" };
-  DB[D_GG1] = { name: "Google", mode: "B", user: "alex234@gmail.com", pass: "Tr7&nB4*pQ1!mZ9@", totp: null };
-  DB[D_GG2] = DB[D_GG1];
-
-  const PRESETS = {
-    tt_ok: H + D_TT + "/login",
-    tt_bad: H + "tikt0k" + ".com/login",
-    gg_ok: H + D_GG1,
-    gg_bad: H + "accounts-g00gle" + ".com"
+  const SITES = {
+    "social-example.com": { mode: "A", u: "demo_user", p: "vR8#kL2$pQ9@mX4!", t: "482910" },
+    "mail-example.com": { mode: "B", u: "demo_user@mail-example.com", p: "nW3&zB7*tY1!cF6@", t: null }
   };
 
-  let code1 = "", code2 = "", code3 = "", sec = 120, isBound = false, activeMode = null;
-  document.getElementById("url").value = PRESETS.tt_ok;
+  const URLS = {
+    s1_ok: "https://social-example.com",
+    s1_bad: "https://s0cial-example.com",
+    s2_ok: "https://mail-example.com",
+    s2_bad: "https://mail-examp1e.com"
+  };
 
-  function renderPhoneCodes() {
-    const c1El = document.getElementById("c1-val");
-    const c1Btn = document.getElementById("c1-btn");
-    const tagC1 = document.getElementById("tag-c1");
+  let t1 = "", t2 = "", t3 = "", left = 120, bound = false, curMode = null;
+  document.getElementById("addr-input").value = URLS.s1_ok;
 
-    if (isBound) {
-      c1El.textContent = "******";
-      c1El.className = "totp-masked";
-      c1Btn.classList.add("hidden");
-      tagC1.textContent = "Hidden";
-    } else {
-      c1El.textContent = code1;
-      c1El.className = "totp-code";
-      c1Btn.classList.remove("hidden");
-      tagC1.textContent = "Setup";
-    }
-    document.getElementById("c2-val").textContent = code2;
-    document.getElementById("c3-val").textContent = code3;
+  function highlightCard(n) {
+    [1, 2, 3].forEach(i => {
+      document.getElementById("card-" + i).classList.toggle("active", i === n);
+    });
   }
 
-  function tick() {
-    code1 = Math.floor(100000 + Math.random() * 900000).toString();
-    code2 = Math.floor(100000 + Math.random() * 900000).toString();
-    code3 = Math.floor(100000 + Math.random() * 900000).toString();
-    renderPhoneCodes();
+  function clearManual2FA(el) {
+    if (!el.readOnly) el.value = "";
+  }
+
+  function drawCodes() {
+    const v1 = document.getElementById("val-1");
+    const c1 = document.getElementById("cpy-1");
+    const g1 = document.getElementById("tag-1");
+
+    if (bound) {
+      v1.textContent = "******";
+      v1.className = "totp-masked";
+      c1.classList.add("hidden");
+      g1.textContent = "Masked";
+    } else {
+      v1.textContent = t1;
+      v1.className = "totp-code";
+      c1.classList.remove("hidden");
+      g1.textContent = "Init";
+    }
+    document.getElementById("val-2").textContent = t2;
+    document.getElementById("val-3").textContent = t3;
+  }
+
+  function refreshTokens() {
+    t1 = String(Math.floor(100000 + Math.random() * 900000));
+    t2 = String(Math.floor(100000 + Math.random() * 900000));
+    t3 = String(Math.floor(100000 + Math.random() * 900000));
+    drawCodes();
   }
 
   setInterval(() => {
-    sec--; if (sec <= 0) { sec = 120; tick(); }
-    document.getElementById("sec-lbl").textContent = sec + "s";
-    document.getElementById("fill").style.width = ((sec / 120) * 100) + "%";
+    left--;
+    if (left <= 0) { left = 120; refreshTokens(); }
+    document.getElementById("timer-txt").textContent = left + "s";
+    document.getElementById("timer-bar").style.width = ((left / 120) * 100) + "%";
   }, 1000);
-  tick();
+  refreshTokens();
 
-  function copyCode(id, btn) {
+  function copyVal(id, btn) {
     navigator.clipboard.writeText(document.getElementById(id).textContent);
-    const old = btn.textContent;
-    btn.textContent = "✅ Copied";
-    setTimeout(() => btn.textContent = old, 1000);
+    const prev = btn.textContent;
+    btn.textContent = "Copied";
+    setTimeout(() => btn.textContent = prev, 900);
   }
 
-  function setMsg(cls, html) {
-    const el = document.getElementById("msg-hub");
-    el.className = cls ? "msg-banner " + cls : "msg-banner";
-    el.innerHTML = html;
+  function notify(type, msg) {
+    const box = document.getElementById("status-bar");
+    box.className = type ? "msg-banner " + type : "msg-banner";
+    box.innerHTML = msg;
   }
 
-  function bindDevice() {
-    const u = document.getElementById("setup-user").value.trim();
-    const p = document.getElementById("setup-pass").value.trim();
-    const inp = document.getElementById("setup-totp");
+  function initBind() {
+    const u = document.getElementById("in-user").value.trim();
+    const p = document.getElementById("in-pass").value.trim();
+    const inp = document.getElementById("in-code1");
     const c = inp.value.trim();
     inp.value = "";
 
-    if (!u) return setMsg("err", "❌ Please enter your username.");
-    if (p.length < 12) return setMsg("err", "❌ Master password must be at least 12 characters.");
-    if (c !== code1) return setMsg("err", "❌ <strong>Invalid Vault 2FA #1.</strong> Copy code #1 from the Old Phone below.");
+    if (!u || p.length < 12) return notify("err", "❌ Enter user and a 12+ char passphrase.");
+    if (c !== t1) return notify("err", "❌ <strong>Invalid Code #1.</strong> Copy #1 from the offline phone.");
 
-    isBound = true;
-    document.getElementById("setup-pass").value = "";
-    renderPhoneCodes();
+    bound = true;
+    document.getElementById("in-pass").value = "";
+    drawCodes();
+    highlightCard(2);
 
-    document.getElementById("scenario-1").classList.add("hidden");
-    document.getElementById("scenario-2").classList.remove("hidden");
-    document.getElementById("vault-popup").classList.remove("hidden");
-    setMsg("ok", "✅ <strong>Setup Complete!</strong> Master Password wiped & 2FA #1 masked on phone. Use <strong>2FA #2</strong> for daily autofill.");
+    document.getElementById("step-setup").classList.add("hidden");
+    document.getElementById("step-daily").classList.remove("hidden");
+    notify("ok", "✅ <strong>Device Bound!</strong> Master wiped & #1 masked. Copy <strong>#2 Daily Vault</strong> for logins.");
   }
 
-  function clearBrowser() {
-    document.getElementById("web-user").value = "";
-    document.getElementById("web-pass").value = "";
-    document.getElementById("web-2fa").value = "";
-    document.getElementById("web-2fa").readOnly = false;
-    document.getElementById("web-2fa-wrap").classList.add("hidden");
-    document.getElementById("vault-popup").classList.remove("hidden");
+  function resetFields() {
+    document.getElementById("site-user").value = "";
+    document.getElementById("site-pass").value = "";
+    document.getElementById("site-2fa").value = "";
+    document.getElementById("site-2fa").readOnly = false;
+    document.getElementById("site-2fa-box").classList.add("hidden");
+    document.getElementById("ext-box").classList.remove("hidden");
+    highlightCard(2);
   }
 
-  function updatePageTitle() {
-    clearBrowser();
-    const u = document.getElementById("url").value;
-    document.getElementById("web-title").innerHTML = "Browser:<br>" + u;
-    setMsg("", "🌐 Loaded <code>" + u + "</code>. Paste <strong>#2 Vault Daily 2FA</strong> in the popup above.");
+  function syncTitle() {
+    resetFields();
+    const val = document.getElementById("addr-input").value;
+    document.getElementById("site-header").innerHTML = "Browser:<br>" + val;
+    notify("", "🌐 Loaded <code>" + val + "</code>. Paste <strong>Code #2</strong> in the extension.");
   }
 
-  function pick(k) {
-    document.getElementById("url").value = PRESETS[k];
-    updatePageTitle();
+  function loadSite(key) {
+    document.getElementById("addr-input").value = URLS[key];
+    syncTitle();
   }
 
-  function getHost(u) {
+  function extractDomain(raw) {
     try {
-      const h = new URL(u.startsWith("http") ? u : H + u).hostname.toLowerCase();
-      if (DB[h]) return h;
-      const parts = h.split(".");
-      if (parts.length > 2) {
-        const root = parts.slice(-2).join(".");
-        if (DB[root]) return root;
-      }
-      return h;
+      return new URL(raw.startsWith("http") ? raw : "https://" + raw).hostname.toLowerCase();
     } catch { return null; }
   }
 
-  function verifyDomain() {
-    clearBrowser();
-    const raw = document.getElementById("url").value.trim();
-    const inp = document.getElementById("daily-totp");
+  function checkAndFill() {
+    resetFields();
+    const raw = document.getElementById("addr-input").value.trim();
+    const inp = document.getElementById("in-code2");
     const c = inp.value.trim();
     inp.value = "";
-    const dom = getHost(raw);
+    const host = extractDomain(raw);
 
-    if (!dom || !DB[dom]) {
-      return setMsg("err", `🚨 <strong>ANTI-PHISHING BLOCKED:</strong> <code>${dom || raw}</code> is not in your vault. Zero credentials released.`);
+    if (!host || !SITES[host]) {
+      return notify("err", `🚨 <strong>PHISHING BLOCKED:</strong> <code>${host || raw}</code> is untrusted. Zero data released.`);
     }
-    if (c !== code2) {
-      return setMsg("err", "❌ <strong>Invalid Vault Daily 2FA (#2).</strong> Copy code #2 from the Old Phone below.");
+    if (c !== t2) {
+      return notify("err", "❌ <strong>Invalid Code #2.</strong> Copy #2 from the offline phone.");
     }
 
-    const e = DB[dom];
-    activeMode = e.mode;
-    document.getElementById("web-user").value = e.user;
-    document.getElementById("web-pass").value = e.pass;
-    document.getElementById("web-2fa-wrap").classList.remove("hidden");
+    const item = SITES[host];
+    curMode = item.mode;
+    document.getElementById("site-user").value = item.u;
+    document.getElementById("site-pass").value = item.p;
+    document.getElementById("site-2fa-box").classList.remove("hidden");
+    document.getElementById("ext-box").classList.add("hidden");
 
-    document.getElementById("vault-popup").classList.add("hidden");
-
-    if (e.mode === "A") {
-      document.getElementById("web-2fa").value = e.totp;
-      document.getElementById("web-2fa").readOnly = true;
-      document.getElementById("web-2fa-lbl").textContent = "Service 2FA (Autofilled by Vault - Mode A)";
-      setMsg("ok", "✅ <strong>Mode A (TikTok):</strong> Autofilled user, password & TikTok 2FA. Vault popup closed. Click <em>Complete Website Login</em> above.");
+    if (item.mode === "A") {
+      document.getElementById("site-2fa").value = item.t;
+      document.getElementById("site-2fa").readOnly = true;
+      document.getElementById("site-2fa-label").textContent = "Site 2FA (Auto-filled - Mode A)";
+      notify("ok", "✅ <strong>Mode A Filled:</strong> Credentials & 2FA inserted. Click <em>Sign In to Site</em>.");
     } else {
-      document.getElementById("web-2fa").value = "";
-      document.getElementById("web-2fa").readOnly = false;
-      document.getElementById("web-2fa-lbl").textContent = "Google 2FA (Paste #3 from Old Phone here 👇)";
-      setMsg("wrn", "🛡️ <strong>Mode B (Google):</strong> User & password filled; vault popup closed. Now copy <strong>#3 Google 2FA</strong> from the Old Phone and paste it into the browser above.");
+      document.getElementById("site-2fa").value = "";
+      document.getElementById("site-2fa-label").textContent = "Critical 2FA (Copy #3 from Offline Phone 👇)";
+      highlightCard(3);
+      notify("wrn", "🛡️ <strong>Mode B Active:</strong> Credentials filled. Now copy <strong>#3 Critical 2FA</strong> and paste on the webpage.");
     }
   }
 
-  function submitWebpage() {
-    const inp = document.getElementById("web-2fa");
+  function finishLogin() {
+    const inp = document.getElementById("site-2fa");
     const val = inp.value.trim();
-    if (activeMode === "A") {
-      return setMsg("ok", "🎉 <strong>Logged into TikTok!</strong> (Single-step Mode A complete).");
+    if (curMode === "A") {
+      return notify("ok", "🎉 <strong>Authenticated!</strong> (Mode A single-step complete).");
     }
     inp.value = "";
-    if (val === code3) {
-      setMsg("ok", "🎉 <strong>Logged into Google!</strong> (Two-step Mode B verified with air-gapped 2FA #3).");
+    if (val === t3) {
+      highlightCard(2);
+      notify("ok", "🎉 <strong>Authenticated!</strong> (Mode B verified with offline Code #3).");
     } else {
-      setMsg("err", "❌ <strong>Invalid Google 2FA (#3).</strong> Copy code #3 from the Old Phone below.");
+      notify("err", "❌ <strong>Invalid Code #3.</strong> Copy #3 from the offline phone.");
     }
   }
 
-  function resetDemo() {
-    isBound = false;
-    clearBrowser();
-    renderPhoneCodes();
-    document.getElementById("scenario-2").classList.add("hidden");
-    document.getElementById("scenario-1").classList.remove("hidden");
-    document.getElementById("setup-pass").value = "Correct-Horse-Battery-Staple-99!";
-    setMsg("", "💬 <strong>Status:</strong> Reset complete. Copy code <strong>#1</strong> from the Old Phone below to bind again.");
+  function resetAll() {
+    bound = false;
+    resetFields();
+    drawCodes();
+    highlightCard(1);
+    document.getElementById("in-code1").value = "";
+    document.getElementById("in-code2").value = "";
+    document.getElementById("step-daily").classList.add("hidden");
+    document.getElementById("step-setup").classList.remove("hidden");
+    document.getElementById("in-pass").value = "Blue-River-Mountain-42!";
+    notify("", "💬 <strong>Reset:</strong> Copy <strong>Code #1</strong> from the offline phone to bind again.");
   }
 </script>
 </body>
